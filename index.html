@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ニシ決定戦 スタンプ</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #faf7f2; color: #222; }
+  h1 { font-size: 20px; text-align: center; margin: 8px 0 16px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-size: 14px; margin: 10px 0 4px; }
+  input { width: 100%; font-size: 18px; padding: 10px; box-sizing: border-box; border: 1px solid #bbb; border-radius: 8px; }
+  button { width: 100%; font-size: 20px; padding: 14px; margin-top: 16px; background: #b8860b; color: #fff; border: none; border-radius: 10px; }
+  button:disabled { background: #ccc; }
+  .msg { font-size: 18px; text-align: center; min-height: 28px; margin-top: 12px; }
+  .total { font-size: 40px; text-align: center; font-weight: bold; }
+  .small { font-size: 12px; color: #777; text-align: center; margin-top: 8px; }
+  .hidden { display: none; }
+  a.reset { color: #999; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>ニシ決定戦 スタンプ</h1>
+
+<!-- 登録画面 -->
+<div class="card" id="view-register">
+  <div>参加登録（ニックネームだけ。本名・電話番号は不要です）</div>
+  <label>ニックネーム</label>
+  <input id="nickname" type="text" maxlength="20" placeholder="例：こはな太郎">
+  <button id="btn-register">登録する</button>
+  <div class="msg" id="msg-register"></div>
+  <button id="btn-test" style="background:#666;font-size:14px;padding:10px;">接続テスト（通信確認）</button>
+  <div class="msg" id="msg-test"></div>
+</div>
+
+<!-- スタンプ画面 -->
+<div class="card hidden" id="view-stamp">
+  <div><span id="hello"></span> さん</div>
+  <label>店舗ID（QRから自動で入ります）</label>
+  <input id="store-id" type="text" placeholder="例：yasumaro">
+  <label>トークン（QRから自動で入ります）</label>
+  <input id="token" type="text" placeholder="QRの合言葉">
+  <button id="btn-stamp">スタンプを押す</button>
+  <div class="msg" id="msg-stamp"></div>
+  <div class="small">今日のスタンプ数</div>
+  <div class="total" id="total">-</div>
+  <div class="small" id="area-wrap" style="display:none">エリア全体の本日のスタンプ数：<b id="area-total">-</b></div>
+  <div class="small" style="margin-top:12px">スタンプ帳（本日）</div>
+  <ul id="book" style="font-size:16px;margin:4px 0 0;padding-left:20px"></ul>
+  <div class="small"><a href="#" class="reset" id="link-reset">登録をリセット（テスト用）</a></div>
+</div>
+
+<script>
+// ★デプロイ後に、Apps ScriptのWebアプリURLへ書き換える
+var GAS_URL = "https://script.google.com/macros/s/AKfycbw-gxh5xfVuMQq78ybuYrhf5cKyKrzh4qtGFLxtm1jEZVpYRdhdWGV3SADOhwhAYx-peA/exec";
+
+var KEY_PID = "nishi_pid";
+var KEY_NAME = "nishi_nickname";
+
+function $(id) { return document.getElementById(id); }
+
+function postToGas(payload) {
+  // Content-Typeをtext/plainにしてプリフライトを避ける（読み戻しの実機テストが第1段階の関門）
+  return fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify(payload)
+  }).then(function (res) { return res.json(); });
+}
+
+function showStampView() {
+  $("view-register").classList.add("hidden");
+  $("view-stamp").classList.remove("hidden");
+  $("hello").textContent = localStorage.getItem(KEY_NAME) || "";
+}
+
+function showRegisterView() {
+  $("view-stamp").classList.add("hidden");
+  $("view-register").classList.remove("hidden");
+}
+
+// QRのURLパラメータ（?store=店ID&token=合言葉）を取り込む
+(function initFromQuery() {
+  var q = new URLSearchParams(location.search);
+  if (q.get("store")) $("store-id").value = q.get("store");
+  if (q.get("token")) $("token").value = q.get("token");
+  if (localStorage.getItem(KEY_PID)) {
+    showStampView();
+    if (q.get("store") && q.get("token")) doStamp();
+  }
+})();
+
+$("btn-register").addEventListener("click", function () {
+  var nickname = $("nickname").value.trim();
+  var msg = $("msg-register");
+  if (!nickname) { msg.textContent = "ニックネームを入力してください。"; return; }
+  $("btn-register").disabled = true;
+  msg.textContent = "登録中…";
+  postToGas({ action: "register", nickname: nickname })
+    .then(function (r) {
+      if (r.status === "success") {
+        localStorage.setItem(KEY_PID, r.participant_id);
+        localStorage.setItem(KEY_NAME, r.nickname);
+        msg.textContent = "登録できました！";
+        showStampView();
+        if ($("store-id").value && $("token").value) doStamp();
+      } else {
+        msg.textContent = r.message || "登録に失敗しました。";
+      }
+    })
+    .catch(function () {
+      msg.textContent = "通信できませんでした。電波の良い場所でもう一度お試しください。";
+    })
+    .finally(function () { $("btn-register").disabled = false; });
+});
+
+function renderResult(r) {
+  if (typeof r.total_stamps === "number") $("total").textContent = r.total_stamps;
+  if (r.stamp_book) {
+    $("book").innerHTML = "";
+    r.stamp_book.forEach(function (n) {
+      var li = document.createElement("li");
+      li.textContent = n;
+      $("book").appendChild(li);
+    });
+  }
+  if (typeof r.area_total === "number") {
+    $("area-total").textContent = r.area_total;
+    $("area-wrap").style.display = "";
+  }
+}
+
+function doStamp() {
+  var msg = $("msg-stamp");
+  var pid = localStorage.getItem(KEY_PID);
+  var storeId = $("store-id").value.trim();
+  var token = $("token").value.trim();
+  if (!pid) { msg.textContent = "先に登録してください。"; showRegisterView(); return; }
+  if (!storeId || !token) { msg.textContent = "店舗IDとトークンを入力してください（通常はQRから自動で入ります）。"; return; }
+  $("btn-stamp").disabled = true;
+  msg.textContent = "送信中…";
+  postToGas({ action: "stamp", participant_id: pid, store_id: storeId, token: token })
+    .then(function (r) {
+      if (r.needs_register) {
+        localStorage.removeItem(KEY_PID);
+        localStorage.removeItem(KEY_NAME);
+        $("msg-register").textContent = r.message;
+        showRegisterView();
+        return;
+      }
+      msg.textContent = (r.store_name ? r.store_name + "：" : "") + (r.message || "");
+      renderResult(r);
+    })
+    .catch(function () {
+      msg.textContent = "通信できませんでした。電波の良い場所でもう一度お試しください。";
+    })
+    .finally(function () { $("btn-stamp").disabled = false; });
+}
+
+$("btn-stamp").addEventListener("click", doStamp);
+
+$("btn-test").addEventListener("click", function () {
+  var msg = $("msg-test");
+  msg.textContent = "接続中…";
+  fetch(GAS_URL)
+    .then(function (res) { return res.json(); })
+    .then(function (r) {
+      msg.textContent = (r.status === "ok")
+        ? "接続OK（イベント：" + (r.event || "不明") + "）。結果の読み戻しまで成功しています。"
+        : "応答はありましたが、想定外の内容でした。";
+    })
+    .catch(function () {
+      msg.textContent = "接続できませんでした。URL設定と公開範囲を確認してください。";
+    });
+});
+
+$("link-reset").addEventListener("click", function (e) {
+  e.preventDefault();
+  localStorage.removeItem(KEY_PID);
+  localStorage.removeItem(KEY_NAME);
+  $("total").textContent = "-";
+  $("book").innerHTML = "";
+  $("area-wrap").style.display = "none";
+  showRegisterView();
+});
+</script>
+</body>
+</html>
