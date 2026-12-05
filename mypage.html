@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ニシ決定戦 お客様ページ</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #faf7f2; color: #222; }
+  h1 { font-size: 20px; text-align: center; margin: 8px 0 16px; }
+  h2 { font-size: 17px; margin: 20px 0 8px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .row { font-size: 15px; margin: 4px 0; }
+  .big { font-size: 26px; text-align: center; }
+  .got { color: #2a7d2a; font-weight: bold; }
+  .msg { font-size: 18px; text-align: center; min-height: 28px; margin-top: 12px; }
+  .note { font-size: 12px; color: #777; }
+</style>
+</head>
+<body>
+<h1>お客様ページ</h1>
+<div id="main"><div class="card"><div class="msg">読み込み中…</div></div></div>
+
+<script>
+var GAS_URL = "https://script.google.com/macros/s/AKfycbw-gxh5xfVuMQq78ybuYrhf5cKyKrzh4qtGFLxtm1jEZVpYRdhdWGV3SADOhwhAYx-peA/exec";
+var KEY_PID = "nishi_pid";
+var KEY_NAME = "nishi_nickname";
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function postToGas(payload) {
+  return fetch(GAS_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(payload) })
+    .then(function (res) { return res.json(); });
+}
+
+var q = new URLSearchParams(location.search);
+var PID = (q.get("p") || "").trim() || localStorage.getItem(KEY_PID) || "";
+if (q.get("p")) localStorage.setItem(KEY_PID, PID);
+
+function load() {
+  if (!PID) {
+    $("main").innerHTML = '<div class="card"><div class="msg">まだ登録がありません。</div>' +
+      '<div class="row">お店のQRから参加登録をすると、ここで自分のスタンプが見られます。</div>' +
+      '<div class="row"><a href="index.html">参加者ページへ</a></div></div>';
+    return;
+  }
+  postToGas({ action: "my_stamps", participant_id: PID }).then(function (r) {
+    if (r.status !== "success") {
+      $("main").innerHTML = '<div class="card"><div class="msg">' + esc(r.message || "登録が見つかりません。") + '</div>' +
+        '<div class="row"><a href="index.html">参加者ページへ</a></div></div>';
+      return;
+    }
+    var h = '<div class="card"><div class="row"><b>' + esc(r.nickname) + '</b> さん</div>' +
+      '<div class="big">スタンプ ' + r.total + ' 個</div></div>';
+    h += '<h2>行ったお店</h2>';
+    h += r.stores.map(function (s) {
+      return '<div class="card"><div class="row"><b>' + esc(s.name) + '</b>' +
+        (s.visited ? ' <span class="got">獲得済み</span>' : '') + '</div>' +
+        '<div class="row"><a href="store.html?store=' + encodeURIComponent(s.store_id) + '">お店のページ</a></div></div>';
+    }).join("");
+    h += '<h2>スタンプの履歴</h2>';
+    h += r.history.length ? r.history.map(function (x) {
+      return '<div class="card"><div class="row">' + esc(x.date) + '　' + esc(x.store_name) + '</div></div>';
+    }).join("") : '<div class="card">まだスタンプがありません。</div>';
+    h += '<div class="note">このページの住所をブックマークしておくと、いつでも自分のスタンプが見られます。</div>';
+    $("main").innerHTML = h;
+  }).catch(function () { $("main").innerHTML = '<div class="card"><div class="msg">通信できませんでした。</div></div>'; });
+}
+
+load();
+</script>
+</body>
+</html>
