@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ニシ決定戦 店舗登録申請</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #faf7f2; color: #222; }
+  h1 { font-size: 20px; text-align: center; margin: 8px 0 16px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-size: 14px; margin: 10px 0 4px; }
+  .req { color: #b00; font-size: 12px; }
+  .note { font-size: 12px; color: #777; }
+  input { width: 100%; font-size: 18px; padding: 10px; box-sizing: border-box; border: 1px solid #bbb; border-radius: 8px; }
+  button { width: 100%; font-size: 20px; padding: 14px; margin-top: 16px; background: #b8860b; color: #fff; border: none; border-radius: 10px; }
+  button:disabled { background: #ccc; }
+  .msg { font-size: 18px; text-align: center; min-height: 28px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>ニシ決定戦 店舗登録申請</h1>
+
+<div class="card">
+  <div>参加するお店の情報を入れてください。申請のあと、運営が内容を確認してから有効になります。</div>
+  <label>店舗ID <span class="req">必須</span></label>
+  <input id="store_id" type="text" maxlength="20" placeholder="例：yasumaro">
+  <div class="note">半角の小文字・数字・ハイフン、2〜20文字。QRの住所に使います。あとから変えられません。</div>
+  <label>店名 <span class="req">必須</span></label>
+  <input id="name" type="text" maxlength="30" placeholder="例：焼鳥やすまろ">
+  <label>合言葉（トークン） <span class="req">必須</span></label>
+  <input id="token" type="text" maxlength="32" placeholder="4〜32文字">
+  <div class="note">お店のQRに入る合言葉です。他のお店と違うものにしてください。</div>
+  <label>ジャンル</label>
+  <input id="genre" type="text" placeholder="例：居酒屋">
+  <label>営業時間</label>
+  <input id="hours" type="text" placeholder="例：17:00-23:00">
+  <label>電話番号</label>
+  <input id="tel" type="text" placeholder="例：06-0000-0000">
+  <label>住所</label>
+  <input id="address" type="text" placeholder="例：大阪市此花区梅香0-0-0">
+  <label>バルメニューの名前</label>
+  <input id="bal_menu_name" type="text" placeholder="例：バルセット">
+  <label>バルメニューの価格（円）</label>
+  <input id="bal_menu_price" type="text" inputmode="numeric" placeholder="例：1000">
+  <label>バルメニューの説明</label>
+  <input id="bal_menu_desc" type="text" placeholder="例：焼鳥3本とドリンク1杯">
+  <label>InstagramのURL</label>
+  <input id="instagram_url" type="text" placeholder="https://">
+  <label>LINEのURL</label>
+  <input id="line_url" type="text" placeholder="https://">
+  <button id="btn-apply">申請する</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+var GAS_URL = "https://script.google.com/macros/s/AKfycbw-gxh5xfVuMQq78ybuYrhf5cKyKrzh4qtGFLxtm1jEZVpYRdhdWGV3SADOhwhAYx-peA/exec";
+
+function $(id) { return document.getElementById(id); }
+
+function postToGas(payload) {
+  return fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify(payload)
+  }).then(function (res) { return res.json(); });
+}
+
+$("btn-apply").addEventListener("click", function () {
+  var msg = $("msg");
+  var payload = { action: "store_apply" };
+  ["store_id","name","token","genre","hours","tel","address","bal_menu_name","bal_menu_price","bal_menu_desc","instagram_url","line_url"].forEach(function (k) {
+    payload[k] = $(k).value.trim();
+  });
+  if (!payload.store_id || !payload.name || !payload.token) {
+    msg.textContent = "店舗ID・店名・合言葉は必須です。";
+    return;
+  }
+  $("btn-apply").disabled = true;
+  msg.textContent = "送信中…";
+  postToGas(payload)
+    .then(function (r) {
+      msg.textContent = r.message || (r.status === "success" ? "申請を受け付けました。" : "申請に失敗しました。");
+      if (r.status === "success") $("btn-apply").textContent = "申請済み";
+    })
+    .catch(function () {
+      msg.textContent = "通信できませんでした。電波の良い場所でもう一度お試しください。";
+    })
+    .finally(function () { if ($("btn-apply").textContent !== "申請済み") $("btn-apply").disabled = false; });
+});
+</script>
+</body>
+</html>
