@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ニシ決定戦 運営画面</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #faf7f2; color: #222; }
+  h1 { font-size: 20px; text-align: center; margin: 8px 0 16px; }
+  h2 { font-size: 17px; margin: 20px 0 8px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-size: 14px; margin: 10px 0 4px; }
+  .note { font-size: 12px; color: #777; }
+  .row { font-size: 14px; margin: 2px 0; }
+  .row b { font-size: 16px; }
+  input { width: 100%; font-size: 18px; padding: 10px; box-sizing: border-box; border: 1px solid #bbb; border-radius: 8px; }
+  button { width: 100%; font-size: 20px; padding: 14px; margin-top: 16px; background: #b8860b; color: #fff; border: none; border-radius: 10px; }
+  button:disabled { background: #ccc; }
+  button.sub { background: #888; font-size: 16px; padding: 10px; }
+  .btns { display: flex; gap: 8px; }
+  .btns button { flex: 1; }
+  .msg { font-size: 18px; text-align: center; min-height: 28px; margin-top: 12px; }
+  .st-pending { color: #b8860b; font-weight: bold; }
+  .st-done { color: #2a7d2a; }
+  .st-rej { color: #b00; }
+</style>
+</head>
+<body>
+<h1>ニシ決定戦 運営画面</h1>
+
+<div class="card" id="login-card">
+  <div>運営用の合言葉を入れてください。</div>
+  <label>合言葉</label>
+  <input id="admin_key" type="password" placeholder="configシートで決めた合言葉">
+  <button id="btn-login">ログイン</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div id="main" style="display:none">
+  <h2>申請中の一覧</h2>
+  <div id="apps-pending"></div>
+  <h2>登録済みの店</h2>
+  <div id="stores"></div>
+  <h2>処理済みの申請</h2>
+  <div id="apps-done"></div>
+  <button class="sub" id="btn-reload">一覧を取り直す</button>
+  <div class="msg" id="msg2"></div>
+</div>
+
+<script>
+var GAS_URL = "https://script.google.com/macros/s/AKfycbw-gxh5xfVuMQq78ybuYrhf5cKyKrzh4qtGFLxtm1jEZVpYRdhdWGV3SADOhwhAYx-peA/exec";
+var ADMIN_KEY = "";
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+function postToGas(payload) {
+  payload.admin_key = ADMIN_KEY;
+  return fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify(payload)
+  }).then(function (res) { return res.json(); });
+}
+
+function appCard(a, withButtons) {
+  var h = '<div class="card">';
+  h += '<div class="row"><b>' + esc(a.name) + '</b>（' + esc(a.store_id) + '） <span class="' +
+    (a.status === "申請中" ? "st-pending" : (a.status === "承認済み" ? "st-done" : "st-rej")) + '">' + esc(a.status) + '</span></div>';
+  h += '<div class="row">申請：' + esc(a.applied_at) + '</div>';
+  if (a.genre) h += '<div class="row">ジャンル：' + esc(a.genre) + '</div>';
+  if (a.hours) h += '<div class="row">営業時間：' + esc(a.hours) + '</div>';
+  if (a.tel) h += '<div class="row">電話：' + esc(a.tel) + '</div>';
+  if (a.address) h += '<div class="row">住所：' + esc(a.address) + '</div>';
+  if (a.bal_menu_name) h += '<div class="row">バルメニュー：' + esc(a.bal_menu_name) + (a.bal_menu_price ? '（' + esc(a.bal_menu_price) + '円）' : '') + (a.bal_menu_desc ? '：' + esc(a.bal_menu_desc) : '') + '</div>';
+  h += '<div class="row">合言葉（トークン）：' + esc(a.token) + '</div>';
+  if (withButtons) {
+    h += '<div class="btns"><button onclick="approve(\'' + esc(a.store_id) + '\')">承認する</button>' +
+         '<button class="sub" onclick="reject(\'' + esc(a.store_id) + '\')">却下する</button></div>';
+  }
+  return h + '</div>';
+}
+
+function storeCard(s) {
+  return '<div class="card"><div class="row"><b>' + esc(s.name) + '</b>（' + esc(s.store_id) + '）</div>' +
+    (s.genre ? '<div class="row">ジャンル：' + esc(s.genre) + '</div>' : '') +
+    '<div class="row">合言葉（トークン）：' + esc(s.token) + '</div></div>';
+}
+
+function renderList(r) {
+  var pending = r.applications.filter(function (a) { return a.status === "申請中"; });
+  var done = r.applications.filter(function (a) { return a.status !== "申請中"; });
+  $("apps-pending").innerHTML = pending.length ? pending.map(function (a) { return appCard(a, true); }).join("") : '<div class="card">申請中の店はありません。</div>';
+  $("apps-done").innerHTML = done.length ? done.map(function (a) { return appCard(a, false); }).join("") : '<div class="card">まだありません。</div>';
+  $("stores").innerHTML = r.stores.length ? r.stores.map(storeCard).join("") : '<div class="card">まだありません。</div>';
+}
+
+function loadList(msgEl) {
+  return postToGas({ action: "admin_list" }).then(function (r) {
+    if (r.status !== "success") { msgEl.textContent = r.message || "読み込めませんでした。"; return false; }
+    renderList(r);
+    return true;
+  }).catch(function () { msgEl.textContent = "通信できませんでした。電波の良い場所でもう一度お試しください。"; return false; });
+}
+
+function act(action, storeId) {
+  $("msg2").textContent = "処理中…";
+  postToGas({ action: action, store_id: storeId }).then(function (r) {
+    $("msg2").textContent = r.message || "";
+    if (r.status === "success") loadList($("msg2"));
+  }).catch(function () { $("msg2").textContent = "通信できませんでした。"; });
+}
+function approve(storeId) { act("admin_approve", storeId); }
+function reject(storeId) { act("admin_reject", storeId); }
+
+$("btn-login").addEventListener("click", function () {
+  ADMIN_KEY = $("admin_key").value.trim();
+  if (!ADMIN_KEY) { $("msg").textContent = "合言葉を入れてください。"; return; }
+  $("btn-login").disabled = true;
+  $("msg").textContent = "確認中…";
+  loadList($("msg")).then(function (ok) {
+    $("btn-login").disabled = false;
+    if (ok) { $("login-card").style.display = "none"; $("main").style.display = ""; $("msg").textContent = ""; }
+  });
+});
+$("btn-reload").addEventListener("click", function () { loadList($("msg2")); });
+</script>
+</body>
+</html>
