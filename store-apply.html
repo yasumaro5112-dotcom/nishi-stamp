@@ -44,6 +44,10 @@
   <input id="bal_menu_price" type="text" inputmode="numeric" placeholder="例：1000">
   <label>バルメニューの説明</label>
   <input id="bal_menu_desc" type="text" placeholder="例：焼鳥3本とドリンク1杯">
+  <label>お店の写真のURL（あれば）</label>
+  <input id="photo_url" type="text" placeholder="https://">
+  <label>料理の写真のURL（あれば）</label>
+  <input id="bal_photo_url" type="text" placeholder="https://">
   <label>InstagramのURL</label>
   <input id="instagram_url" type="text" placeholder="https://">
   <label>LINEのURL</label>
@@ -68,7 +72,7 @@ function postToGas(payload) {
 $("btn-apply").addEventListener("click", function () {
   var msg = $("msg");
   var payload = { action: "store_apply" };
-  ["store_id","name","token","genre","hours","tel","address","bal_menu_name","bal_menu_price","bal_menu_desc","instagram_url","line_url"].forEach(function (k) {
+  ["store_id","name","token","genre","hours","tel","address","bal_menu_name","bal_menu_price","bal_menu_desc","instagram_url","line_url","photo_url","bal_photo_url"].forEach(function (k) {
     payload[k] = $(k).value.trim();
   });
   if (!payload.store_id || !payload.name || !payload.token) {

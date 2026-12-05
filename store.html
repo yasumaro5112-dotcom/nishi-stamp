@@ -12,6 +12,7 @@
   .row { font-size: 15px; margin: 4px 0; }
   .row b { font-size: 19px; }
   .menu { background: #faf7f2; border-radius: 8px; padding: 10px; margin-top: 10px; }
+  img.photo { width: 100%; border-radius: 8px; margin-bottom: 10px; }
   button { width: 100%; font-size: 20px; padding: 14px; margin-top: 16px; background: #b8860b; color: #fff; border: none; border-radius: 10px; }
   button:disabled { background: #ccc; }
   .msg { font-size: 18px; text-align: center; min-height: 28px; margin-top: 12px; }
@@ -81,14 +82,17 @@ function loadInfo() {
     $("shop-name").textContent = s.name;
     $("ev").textContent = (r.event || "") + (r.area ? "（" + r.area + "）" : "");
     var h = "";
+    if (s.photo_url) h += '<img class="photo" src="' + esc(s.photo_url) + '" alt="お店の写真">';
     if (s.genre) h += '<div class="row">ジャンル：' + esc(s.genre) + '</div>';
     if (s.hours) h += '<div class="row">営業時間：' + esc(s.hours) + '</div>';
     if (s.tel) h += '<div class="row">電話：' + esc(s.tel) + '</div>';
     if (s.address) h += '<div class="row">住所：' + esc(s.address) + '</div>';
+    if (s.address) h += '<div class="row"><a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.address) + '" target="_blank" rel="noopener">地図を見る</a></div>';
     if (s.bal_menu_name) {
       h += '<div class="menu"><div class="row"><b>' + esc(s.bal_menu_name) + '</b>' +
         (s.bal_menu_price ? '　' + esc(s.bal_menu_price) + '円' : '') + '</div>' +
-        (s.bal_menu_desc ? '<div class="row">' + esc(s.bal_menu_desc) + '</div>' : '') + '</div>';
+        (s.bal_menu_desc ? '<div class="row">' + esc(s.bal_menu_desc) + '</div>' : '') +
+        (s.bal_photo_url ? '<img class="photo" style="margin:8px 0 0" src="' + esc(s.bal_photo_url) + '" alt="料理の写真">' : '') + '</div>';
     }
     if (s.instagram_url) h += '<div class="row"><a href="' + esc(s.instagram_url) + '">Instagram</a></div>';
     if (s.line_url) h += '<div class="row"><a href="' + esc(s.line_url) + '">LINE</a></div>';

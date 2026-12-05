@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ニシ決定戦 参加店の紹介</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #faf7f2; color: #222; }
+  h1 { font-size: 20px; text-align: center; margin: 8px 0 4px; }
+  .ev { text-align: center; color: #777; font-size: 13px; margin-bottom: 16px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .row { font-size: 15px; margin: 4px 0; }
+  .row b { font-size: 18px; }
+  .menu { background: #faf7f2; border-radius: 8px; padding: 10px; margin-top: 10px; }
+  img.photo { width: 100%; border-radius: 8px; margin-bottom: 10px; }
+  .msg { font-size: 18px; text-align: center; min-height: 28px; margin-top: 12px; }
+  .small { font-size: 13px; text-align: center; margin-top: 14px; }
+  a { color: #b8860b; }
+</style>
+</head>
+<body>
+<h1>参加店の紹介</h1>
+<div class="ev" id="ev"></div>
+<div id="list"><div class="card"><div class="msg">読み込み中…</div></div></div>
+<div class="small"><a href="mypage.html">自分のスタンプを見る（お客様ページ）</a>　<a href="entry.html">先に登録しておく（先行登録）</a></div>
+
+<script>
+var GAS_URL = "https://script.google.com/macros/s/AKfycbw-gxh5xfVuMQq78ybuYrhf5cKyKrzh4qtGFLxtm1jEZVpYRdhdWGV3SADOhwhAYx-peA/exec";
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function postToGas(payload) {
+  return fetch(GAS_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(payload) })
+    .then(function (res) { return res.json(); });
+}
+
+postToGas({ action: "store_list" }).then(function (r) {
+  if (r.status !== "success") { $("list").innerHTML = '<div class="card"><div class="msg">読み込めませんでした。</div></div>'; return; }
+  $("ev").textContent = (r.event || "") + (r.area ? "（" + r.area + "）" : "");
+  if (!r.stores.length) { $("list").innerHTML = '<div class="card"><div class="msg">まだ参加店がありません。</div></div>'; return; }
+  $("list").innerHTML = r.stores.map(function (s) {
+    var h = '<div class="card">';
+    if (s.photo_url) h += '<img class="photo" src="' + esc(s.photo_url) + '" alt="">';
+    h += '<div class="row"><b>' + esc(s.name) + '</b></div>';
+    if (s.genre) h += '<div class="row">ジャンル：' + esc(s.genre) + '</div>';
+    if (s.hours) h += '<div class="row">営業時間：' + esc(s.hours) + '</div>';
+    if (s.bal_menu_name) {
+      h += '<div class="menu"><div class="row"><b>' + esc(s.bal_menu_name) + '</b>' +
+        (s.bal_menu_price ? '　' + esc(s.bal_menu_price) + '円' : '') + '</div>' +
+        (s.bal_menu_desc ? '<div class="row">' + esc(s.bal_menu_desc) + '</div>' : '') +
+        (s.bal_photo_url ? '<img class="photo" style="margin-top:8px" src="' + esc(s.bal_photo_url) + '" alt="">' : '') + '</div>';
+    }
+    h += '<div class="row"><a href="store.html?store=' + encodeURIComponent(s.store_id) + '">このお店のページ</a></div>';
+    h += '</div>';
+    return h;
+  }).join("");
+}).catch(function () { $("list").innerHTML = '<div class="card"><div class="msg">通信できませんでした。</div></div>'; });
+</script>
+</body>
+</html>

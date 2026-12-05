@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ニシ決定戦 先行登録</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #faf7f2; color: #222; }
+  h1 { font-size: 20px; text-align: center; margin: 8px 0 16px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .row { font-size: 15px; margin: 4px 0; }
+  input[type="text"] { width: 100%; font-size: 18px; padding: 10px; margin-top: 6px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 8px; }
+  button { width: 100%; font-size: 20px; padding: 14px; margin-top: 16px; background: #b8860b; color: #fff; border: none; border-radius: 10px; }
+  button:disabled { background: #ccc; }
+  .msg { font-size: 18px; text-align: center; min-height: 28px; margin-top: 12px; }
+  .small { font-size: 13px; text-align: center; margin-top: 14px; }
+  a { color: #b8860b; }
+</style>
+</head>
+<body>
+<h1>先行登録</h1>
+
+<div class="card" id="form-card">
+  <div class="row">当日より前に登録しておくと、当日はお店のQRを読むだけでスタンプが押せます。</div>
+  <label>ニックネーム<input type="text" id="nickname" maxlength="30" placeholder="例：たろう"></label>
+  <button id="btn-register">登録する</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div class="card" id="done-card" style="display:none">
+  <div class="msg" id="done-msg"></div>
+  <div class="row">当日は、お店のQRを読むだけでスタンプが押せます。</div>
+  <div class="row"><a href="mypage.html">自分のスタンプを見る（お客様ページ）</a></div>
+  <div class="row"><a href="stores.html">参加店の一覧を見る（全店紹介ページ）</a></div>
+</div>
+
+<div class="small"><a href="stores.html">参加店の一覧を見る</a></div>
+
+<script>
+var GAS_URL = "https://script.google.com/macros/s/AKfycbw-gxh5xfVuMQq78ybuYrhf5cKyKrzh4qtGFLxtm1jEZVpYRdhdWGV3SADOhwhAYx-peA/exec";
+var KEY_PID = "nishi_pid";
+var KEY_NAME = "nishi_nickname";
+
+function $(id) { return document.getElementById(id); }
+function postToGas(payload) {
+  return fetch(GAS_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(payload) })
+    .then(function (res) { return res.json(); });
+}
+
+function showDone() {
+  $("form-card").style.display = "none";
+  $("done-card").style.display = "";
+  $("done-msg").textContent = (localStorage.getItem(KEY_NAME) || "") + " さん、登録できています。";
+}
+
+if (localStorage.getItem(KEY_PID)) showDone();
+
+$("btn-register").addEventListener("click", function () {
+  var nickname = $("nickname").value.trim();
+  if (!nickname) { $("msg").textContent = "ニックネームを入れてください。"; return; }
+  $("btn-register").disabled = true;
+  $("msg").textContent = "送信中…";
+  postToGas({ action: "register", nickname: nickname }).then(function (r) {
+    if (r.status === "success") {
+      localStorage.setItem(KEY_PID, r.participant_id);
+      localStorage.setItem(KEY_NAME, r.nickname);
+      showDone();
+    } else {
+      $("msg").textContent = r.message || "登録できませんでした。";
+    }
+  }).catch(function () { $("msg").textContent = "通信できませんでした。"; })
+    .finally(function () { $("btn-register").disabled = false; });
+});
+</script>
+</body>
+</html>

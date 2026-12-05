@@ -40,6 +40,7 @@ function load() {
   if (!PID) {
     $("main").innerHTML = '<div class="card"><div class="msg">まだ登録がありません。</div>' +
       '<div class="row">お店のQRから参加登録をすると、ここで自分のスタンプが見られます。</div>' +
+      '<div class="row"><a href="stores.html">参加店を全部見る（全店紹介）</a></div>' +
       '<div class="row"><a href="index.html">参加者ページへ</a></div></div>';
     return;
   }
@@ -50,7 +51,8 @@ function load() {
       return;
     }
     var h = '<div class="card"><div class="row"><b>' + esc(r.nickname) + '</b> さん</div>' +
-      '<div class="big">スタンプ ' + r.total + ' 個</div></div>';
+      '<div class="big">スタンプ ' + r.total + ' 個</div>' +
+      '<div class="row"><a href="stores.html">参加店を全部見る（全店紹介）</a></div></div>';
     h += '<h2>行ったお店</h2>';
     h += r.stores.map(function (s) {
       return '<div class="card"><div class="row"><b>' + esc(s.name) + '</b>' +
